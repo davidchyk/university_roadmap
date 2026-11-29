@@ -1,0 +1,6 @@
+matplotlib
+networkx
+notebook
+ollama
+pandas
+psutil

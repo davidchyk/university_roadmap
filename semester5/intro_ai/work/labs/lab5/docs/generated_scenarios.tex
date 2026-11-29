@@ -1,0 +1,32 @@
+\begin{longtable}{p{0.06\textwidth}p{0.17\textwidth}p{0.25\textwidth}p{0.42\textwidth}}
+\caption{Журнал викликів у п'яти демонстраційних сценаріях}\\
+\toprule
+\scriptsize\textbf{Сц.} & \scriptsize\textbf{Інструмент} & \scriptsize\textbf{Аргументи} & \scriptsize\textbf{Фактичний результат}\\
+\midrule
+\endfirsthead
+\toprule
+\scriptsize\textbf{Сц.} & \scriptsize\textbf{Інструмент} & \scriptsize\textbf{Аргументи} & \scriptsize\textbf{Фактичний результат}\\
+\midrule
+\endhead
+\scriptsize 1 & \scriptsize\texttt{install\_path} & \scriptsize\raggedright\arraybackslash \{"src": "10.0.0.0", "dst": "10.0.4.4"\} & \scriptsize\raggedright\arraybackslash path=10.0.0.0 -> 10.0.1.0 -> 10.0.2.0 -> 10.0.2.1 -> 10.0.2.2 -> 10.0.3.2 -> 10.0.3.3 -> 10.0.3.4 -> 10.0.4.4; delay=44 мс; bottleneck=10.0.3.2--10.0.3.3/400 Мбіт/с; time=20.044 с\\
+\multicolumn{4}{p{0.94\textwidth}}{\scriptsize \textit{Фінальна відповідь (deterministic\_guardrail):} Маршрут 10.0.0.0 $\to$ 10.0.4.4 встановлено. Сумарна затримка — 44 мс, час передавання — 20.044 с. Вузьке місце: канал 10.0.3.2 — 10.0.3.3 із пропускною здатністю 400 Мбіт/с.}\\[2pt]
+\midrule
+\scriptsize 2 & \scriptsize\texttt{get\_topology} & \scriptsize\raggedright\arraybackslash \{\} & \scriptsize\raggedright\arraybackslash 25 вузлів; 40 каналів\\
+\scriptsize 2 & \scriptsize\texttt{get\_flow\_state} & \scriptsize\raggedright\arraybackslash \{\} & \scriptsize\raggedright\arraybackslash current=10.0.4.4; target=10.0.4.4; last\_flow=true\\
+\scriptsize 2 & \scriptsize\texttt{get\_link\_stats} & \scriptsize\raggedright\arraybackslash \{"node": "10.0.4.4"\} & \scriptsize\raggedright\arraybackslash 10.0.4.4: 10.0.3.4, 9 мс, 500 Мбіт/с; 10.0.4.3, 6 мс, 200 Мбіт/с\\
+\scriptsize 2 & \scriptsize\texttt{install\_path} & \scriptsize\raggedright\arraybackslash \{"src": "10.0.0.0", "dst": "10.0.4.4", "avoid": ["10.0.2.2", "10.0.2.3"]\} & \scriptsize\raggedright\arraybackslash path=10.0.0.0 -> 10.0.1.0 -> 10.0.2.0 -> 10.0.3.0 -> 10.0.3.1 -> 10.0.3.2 -> 10.0.3.3 -> 10.0.3.4 -> 10.0.4.4; delay=44 мс; bottleneck=10.0.3.2--10.0.3.3/400 Мбіт/с; time=20.044 с\\
+\multicolumn{4}{p{0.94\textwidth}}{\scriptsize \textit{Фінальна відповідь (deterministic\_guardrail):} Маршрут 10.0.0.0 $\to$ 10.0.4.4 встановлено. Сумарна затримка — 44 мс, час передавання — 20.044 с. Вузьке місце: канал 10.0.3.2 — 10.0.3.3 із пропускною здатністю 400 Мбіт/с.}\\[2pt]
+\midrule
+\scriptsize 3 & \scriptsize\texttt{get\_flow\_state} & \scriptsize\raggedright\arraybackslash \{\} & \scriptsize\raggedright\arraybackslash current=10.0.4.4; target=10.0.4.4; last\_flow=true\\
+\scriptsize 3 & \scriptsize\texttt{get\_link\_stats} & \scriptsize\raggedright\arraybackslash \{"node": "10.0.4.4"\} & \scriptsize\raggedright\arraybackslash 10.0.4.4: 10.0.3.4, 9 мс, 500 Мбіт/с; 10.0.4.3, 6 мс, 200 Мбіт/с\\
+\multicolumn{4}{p{0.94\textwidth}}{\scriptsize \textit{Фінальна відповідь (model):} На вузлі 10.0.4.4 використовуються два канали: - канал north зі швидкістю 500 Мбит/с і затримкою 9 мілісекунд, що з'єднує його з вузлом 10.0.3.4; - канал west зі швидкістю 200 Мбит/с і затримкою 6 мілісекунд, що з'єднує його з вузлом 10.0.4.3. Ці дані доповнюють побудовану раніше інформацію про поточний шлях.}\\[2pt]
+\midrule
+\scriptsize 4 & \scriptsize\texttt{get\_flow\_state} & \scriptsize\raggedright\arraybackslash \{\} & \scriptsize\raggedright\arraybackslash current=10.0.4.4; target=10.0.4.4; last\_flow=true\\
+\multicolumn{4}{p{0.94\textwidth}}{\scriptsize \textit{Фінальна відповідь (deterministic\_guardrail):} Час передавання останнього потоку — 20.044 с. Вузьке місце: 10.0.3.2 — 10.0.3.3, 400 Мбіт/с.}\\[2pt]
+\midrule
+\scriptsize 5 & \scriptsize\texttt{simulate\_link\_failure} & \scriptsize\raggedright\arraybackslash \{"a": "10.0.1.1", "b": "10.0.1.2"\} & \scriptsize\raggedright\arraybackslash failed=10.0.1.1--10.0.1.2; affected=false; previous=10.0.0.0--10.0.4.4\\
+\scriptsize 5 & \scriptsize\texttt{install\_path} & \scriptsize\raggedright\arraybackslash \{"dst": "10.0.4.4", "avoid": ["10.0.2.2", "10.0.2.3"], "src": "10.0.0.0"\} & \scriptsize\raggedright\arraybackslash path=10.0.0.0 -> 10.0.1.0 -> 10.0.2.0 -> 10.0.3.0 -> 10.0.3.1 -> 10.0.3.2 -> 10.0.3.3 -> 10.0.3.4 -> 10.0.4.4; delay=44 мс; bottleneck=10.0.3.2--10.0.3.3/400 Мбіт/с; time=20.044 с\\
+\multicolumn{4}{p{0.94\textwidth}}{\scriptsize \textit{Фінальна відповідь (deterministic\_guardrail):} Маршрут 10.0.0.0 $\to$ 10.0.4.4 встановлено. Сумарна затримка — 44 мс, час передавання — 20.044 с. Вузьке місце: канал 10.0.3.2 — 10.0.3.3 із пропускною здатністю 400 Мбіт/с.}\\[2pt]
+\midrule
+\bottomrule
+\end{longtable}

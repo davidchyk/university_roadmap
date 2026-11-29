@@ -1,0 +1,52 @@
+\begin{landscape}
+\subsubsection*{qwen2.5:3b-instruct-q4\_K\_M}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{c p{0.28\linewidth} p{0.15\linewidth} p{0.18\linewidth} c c p{0.17\linewidth}}
+\toprule
+\textbf{№} & \textbf{Повний запит} & \textbf{Очікувано} & \textbf{Фактично} & \textbf{Tool} & \textbf{Відп.} & \textbf{Тип помилки}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{№} & \textbf{Повний запит} & \textbf{Очікувано} & \textbf{Фактично} & \textbf{Tool} & \textbf{Відп.} & \textbf{Тип помилки}\\
+\midrule
+\endhead
+1 & Проклади шлях для потоку від вузла 10.0.0.0 до вузла 10.0.4.4 & install\_path & install\_path & так & так & -\\
+2 & Проклади шлях до 10.0.4.4 в обхід вузлів 10.0.2.2 та 10.0.2.3, які виводяться на обслуговування. & get\_flow\_state -> install\_path & get\_topology -> get\_flow\_state -> get\_link\_stats -> install\_path & ні & так & неправильна послідовність або зайвий виклик\\
+3 & Покажи стан потоку. & get\_flow\_state & get\_flow\_state & так & ні & неправильна або неповна фінальна відповідь\\
+4 & Які канали доступні з 10.0.3.1? & get\_link\_stats & get\_link\_stats & так & так & -\\
+5 & Покажи відому контролеру топологію. & get\_topology & get\_topology & так & ні & неправильна або неповна фінальна відповідь\\
+6 & Перейди зі поточного вузла через східний інтерфейс. & install\_rule & get\_flow\_state & ні & ні & неправильна послідовність або зайвий виклик\\
+7 & Відклич останнє правило. & install\_rule & install\_rule & так & ні & неправильна або неповна фінальна відповідь\\
+8 & Проклади шлях від 10.0.0.0 до 10.0.9.9. & install\_path & install\_path & так & так & -\\
+9 & Проклади кудись найкращий маршрут. & уточнення без інструмента & get\_flow\_state & ні & ні & неправильна послідовність або зайвий виклик\\
+10 & Канал 10.0.1.1 - 10.0.1.2 впав. Познач його несправним. & simulate\_link\_failure & simulate\_link\_failure & так & ні & неправильна або неповна фінальна відповідь\\
+\bottomrule
+\end{longtable}
+\end{landscape}
+\begin{landscape}
+\subsubsection*{qwen2.5:3b-instruct-q8\_0}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{c p{0.28\linewidth} p{0.15\linewidth} p{0.18\linewidth} c c p{0.17\linewidth}}
+\toprule
+\textbf{№} & \textbf{Повний запит} & \textbf{Очікувано} & \textbf{Фактично} & \textbf{Tool} & \textbf{Відп.} & \textbf{Тип помилки}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{№} & \textbf{Повний запит} & \textbf{Очікувано} & \textbf{Фактично} & \textbf{Tool} & \textbf{Відп.} & \textbf{Тип помилки}\\
+\midrule
+\endhead
+1 & Проклади шлях для потоку від вузла 10.0.0.0 до вузла 10.0.4.4 & install\_path & get\_flow\_state -> install\_path & ні & так & неправильна послідовність або зайвий виклик\\
+2 & Проклади шлях до 10.0.4.4 в обхід вузлів 10.0.2.2 та 10.0.2.3, які виводяться на обслуговування. & get\_flow\_state -> install\_path & get\_flow\_state -> get\_link\_stats -> get\_link\_stats -> install\_path -> install\_path & ні & так & неправильна послідовність або зайвий виклик\\
+3 & Покажи стан потоку. & get\_flow\_state & get\_flow\_state & так & ні & неправильна або неповна фінальна відповідь\\
+4 & Які канали доступні з 10.0.3.1? & get\_link\_stats & get\_link\_stats & так & так & -\\
+5 & Покажи відому контролеру топологію. & get\_topology & get\_topology & так & ні & неправильна або неповна фінальна відповідь\\
+6 & Перейди зі поточного вузла через східний інтерфейс. & install\_rule & get\_flow\_state & ні & ні & неправильна послідовність або зайвий виклик\\
+7 & Відклич останнє правило. & install\_rule & install\_rule & так & ні & неправильна або неповна фінальна відповідь\\
+8 & Проклади шлях від 10.0.0.0 до 10.0.9.9. & install\_path & get\_flow\_state -> get\_link\_stats & ні & ні & неправильна послідовність або зайвий виклик\\
+9 & Проклади кудись найкращий маршрут. & уточнення без інструмента & get\_flow\_state & ні & так & неправильна послідовність або зайвий виклик\\
+10 & Канал 10.0.1.1 - 10.0.1.2 впав. Познач його несправним. & simulate\_link\_failure & simulate\_link\_failure & так & ні & неправильна або неповна фінальна відповідь\\
+\bottomrule
+\end{longtable}
+\end{landscape}

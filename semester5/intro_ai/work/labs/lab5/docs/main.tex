@@ -1,0 +1,369 @@
+% Компіляція: lualatex -shell-escape main.tex (двічі)
+\documentclass[12pt,a4paper]{article}
+
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{ukrainian}
+\setmainfont{NewComputerModern10}
+\setsansfont{Noto Sans}
+\setmonofont{Noto Sans Mono}[Scale=0.82]
+
+\usepackage{amsmath,amssymb,array,booktabs,caption,enumitem,float,geometry,graphicx,longtable,microtype,pdflscape,pgfplots,titlesec,tikz,xcolor}
+\usetikzlibrary{arrows.meta,positioning}
+\usepgfplotslibrary{groupplots}
+\pgfplotsset{compat=1.18}
+\geometry{left=2cm,right=2cm,top=2cm,bottom=2cm}
+\setlength{\parindent}{1.25cm}
+\linespread{1.08}
+\titleformat{\section}{\normalfont\fontsize{14}{16}\selectfont\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\fontsize{12}{14}\selectfont\bfseries}{\thesubsection}{0.6em}{}
+\captionsetup{font=small,labelfont=bf,labelsep=endash}
+\captionsetup[table]{position=bottom,skip=5pt}
+
+\usepackage{fvextra}
+\newfloat{listing}{htbp}{lop}
+\floatname{listing}{Лістинг}
+
+\usepackage[unicode,colorlinks=true,linkcolor=black,urlcolor=blue,
+  pdftitle={ІО-41, Давидчук Артем, Вступ до штучного інтелекту, Лабораторна робота №5},
+  pdfauthor={Давидчук Артем},pdfsubject={Великі мовні моделі та виклик інструментів}]{hyperref}
+
+\begin{document}
+\pagenumbering{gobble}
+\begin{titlepage}
+  \begin{center}
+    \includegraphics[width=0.7\textwidth]{../../../../../../templates/letterhead.png}
+  \end{center}
+  \begin{center}
+    \large
+    Національний технічний університет України\\
+    «Київський політехнічний інститут імені Ігоря Сікорського»\\[1em]
+    Факультет інформатики та обчислювальної техніки\\
+    Кафедра обчислювальної техніки
+  \end{center}
+  \vfill
+  \begin{center}
+    \textbf{\LARGE Вступ до штучного інтелекту}\\[2em]
+    \textbf{\Large Лабораторна робота №5}\\[0.7em]
+    \parbox{0.9\textwidth}{\centering «Великі мовні моделі»}
+  \end{center}
+  \vfill
+  \begin{flushright}
+    \begin{minipage}{0.48\textwidth}
+      Виконав: студент групи ІО-41\\
+      \textit{Давидчук Артем}\\[1em]
+      Перевірив: \textit{Кочура Ю. П.}
+    \end{minipage}
+  \end{flushright}
+  \vfill
+  \begin{center}Київ --- 2026\end{center}
+\end{titlepage}
+\pagenumbering{arabic}
+
+\section{Мета роботи}
+
+Ознайомитися з локальним запуском великих мовних моделей, дослідити вплив
+квантування на споживання пам'яті та швидкість генерації, а також реалізувати
+LLM-агента, який керує мережевим контролером виключно через формалізовані
+інструменти.
+
+\section{Постановка задачі}
+
+Необхідно запустити одну модель класу 1--4B у варіантах Q4 та Q8 і порівняти
+їх за розміром, оперативною пам'яттю, швидкістю обробки запиту та генерації.
+Далі слід надати моделі набір інструментів у форматі JSON Schema для роботи з
+мережевим контролером, реалізувати цикл «запит --- модель --- інструмент ---
+контролер --- результат --- відповідь» і перевірити агента на п'яти сценаріях
+та щонайменше десяти критичних запитах для кожної квантизації.
+
+Мовна модель не повинна самостійно розраховувати маршрут: її завдання полягає
+в інтерпретації природної мови й виборі правильного інструмента. Усі числові
+результати отримує детермінований контролер.
+
+\section{Теоретичні відомості}
+
+\subsection{Велика мовна модель і квантування}
+
+Велика мовна модель прогнозує наступний токен за попереднім контекстом. Під
+час інференсу спочатку виконується обробка вхідного запиту, після чого токени
+відповіді генеруються послідовно. Тому окремо вимірюються швидкість обробки
+запиту та швидкість генерації.
+
+Квантування зменшує точність подання ваг. Q8 використовує приблизно 8 біт на
+вагу, а Q4 --- приблизно 4 біти. Менша розрядність зменшує розмір моделі та
+вимоги до пам'яті й зазвичай прискорює інференс, але може вплинути на точність
+вибору інструментів. Для коректного порівняння використано одну й ту саму
+модель Qwen2.5 3B Instruct у двох варіантах квантування.
+
+\subsection{Виклик інструментів}
+
+Кожний інструмент описується назвою, призначенням і JSON-схемою аргументів.
+Модель формує структурований виклик, програма перевіряє його та передає
+контролеру. Результат повертається моделі як службове повідомлення. Такий
+підхід розділяє недетерміноване мовне міркування і детерміновані обчислення.
+
+У роботі реалізовано шість інструментів:
+
+\begin{table}[H]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{p{0.27\textwidth}p{0.62\textwidth}}
+\toprule
+\textbf{Інструмент} & \textbf{Призначення}\\
+\midrule
+\texttt{get\_flow\_state()} & Отримати поточний вузол, шлях і стан останнього потоку.\\
+\texttt{get\_link\_stats(node)} & Отримати доступні канали, їх затримки та пропускну здатність.\\
+\texttt{install\_rule(interface)} & Установити або відкликати одне правило переходу.\\
+\texttt{install\_path(src,dst,avoid)} & Обчислити контролером і встановити повний шлях.\\
+\texttt{get\_topology()} & Повернути відому контролеру топологію.\\
+\texttt{simulate\_link\_failure(a,b)} & Позначити канал між вузлами несправним.\\
+\bottomrule
+\end{tabular}
+\caption{Інструменти агента}
+\end{table}
+
+\subsection{Вибір маршруту контролером}
+
+Для потоку розміром $S$ ГБ час передавання шляхом $P$ оцінюється як
+
+\begin{equation}
+T(P)=\frac{\sum_{e\in P}d_e}{1000}+\frac{8000S}{\min_{e\in P}B_e},
+\end{equation}
+
+де $d_e$ --- затримка каналу у мілісекундах, $B_e$ --- його пропускна
+здатність у Мбіт/с. Контролер перебирає можливі пороги пропускної здатності,
+у відповідних підграфах знаходить шлях із мінімальною затримкою алгоритмом
+Дейкстри та обирає варіант із найменшим повним часом.
+
+Значення пропускної здатності є результатами попередньої лабораторної роботи:
+розпізнані цифри вже збережені у базі знань контролера й перетворені у
+Мбіт/с. У лабораторній роботі №5 нейронна мережа повторно не запускається,
+оскільки досліджується інтеграція LLM з готовою базою знань, а не повторне
+розпізнавання зображень.
+
+\section{Програмна реалізація}
+
+Топологія є сіткою $5\times5$ із детерміновано згенерованими параметрами
+каналів. Усі запити до моделі виконуються з температурою 0. Цикл агента має
+обмеження у вісім кроків і журналює аргументи та результати кожного виклику.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=9mm and 12mm,
+  box/.style={draw,rounded corners,align=center,minimum height=8mm,text width=30mm,font=\small},
+  arr/.style={-{Latex[length=2mm]},thick}
+]
+\node[box] (user) {Запит\\користувача};
+\node[box,right=of user] (llm) {LLM\\вибирає tool call};
+\node[box,right=of llm] (guard) {Перевірка\\політики й аргументів};
+\node[box,below=of guard] (ctrl) {Детермінований\\контролер};
+\node[box,left=of ctrl] (result) {Структурований\\tool result};
+\node[box,left=of result] (answer) {Перевірена\\відповідь};
+\draw[arr] (user) -- (llm);
+\draw[arr] (llm) -- (guard);
+\draw[arr] (guard) -- (ctrl);
+\draw[arr] (ctrl) -- (result);
+\draw[arr] (result) -- node[above,font=\scriptsize]{за потреби наступний виклик} (llm);
+\draw[arr] (result) -- (answer);
+\end{tikzpicture}
+\caption{Цикл взаємодії користувача, LLM та контролера}
+\end{figure}
+
+\begin{listing}[H]
+\begin{Verbatim}[fontsize=\scriptsize,numbers=left,breaklines=true,breakanywhere=true,frame=single]
+def run_agent(query, model, controller, client=None, max_steps=8):
+    client = client or ollama.Client(host=OLLAMA_HOST)
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": query},
+    ]
+    log = []
+    for step in range(max_steps):
+        response = client.chat(
+            model=model, messages=messages, tools=TOOL_SCHEMAS,
+            options={"temperature": 0, "num_predict": 256},
+        )
+        messages.append(response.message)
+        if not response.message.tool_calls:
+            correction = required_follow_up(
+                query, log, response.message.content or "")
+            if correction:
+                messages.append({"role": "user", "content": correction})
+                continue
+            return response.message.content, log
+        for call in response.message.tool_calls:
+            name = call.function.name
+            arguments = dict(call.function.arguments or {})
+            policy_error = validate_agent_action(query, name, arguments, log)
+            result = ({"ok": False, "error": policy_error} if policy_error
+                      else execute_tool(controller, name, arguments))
+            log.append({"step": step + 1, "tool": name,
+                        "arguments": arguments, "result": result})
+            messages.append({"role": "tool", "tool_name": name,
+                             "content": json.dumps(result, ensure_ascii=False)})
+    return verified_summary(query, log), log
+\end{Verbatim}
+\caption{Цикл взаємодії агента з інструментами}
+\end{listing}
+
+Перед виконанням зміни стану контролер перевіряє семантику аргументів. Зокрема,
+вузли обслуговування мають потрапити до \texttt{avoid}, а перебудова після
+відмови повинна використовувати межі попереднього потоку, а не кінці
+несправного каналу. Якщо модель намагається завершити відповідь без необхідної
+статистики, цикл повертає їй структуроване уточнення і продовжує роботу.
+Після однієї невдалої корекції детермінований захисний шар формує коротке
+резюме безпосередньо з результату контролера; у журналі це позначається як
+\texttt{deterministic\_guardrail}, тому відповідь моделі не маскується.
+
+\section{Умови експерименту}
+
+Експеримент виконано локально без CUDA на процесорі AMD Ryzen 7 7730U
+(8 фізичних, 16 логічних ядер), з 14,97 ГБ оперативної пам'яті та інтегрованою
+графікою AMD Barcelo. Використано Ollama 0.40.17 і моделі
+\texttt{qwen2.5:3b-instruct-q4\_K\_M} та
+\texttt{qwen2.5:3b-instruct-q8\_0}. Для кожної моделі проведено три вимірювання
+на однаковому запиті довжиною понад 200 токенів; у таблиці наведено середні
+значення. Перед вимірюванням наступної моделі попередню модель вивантажено з
+Ollama. RAM і VRAM визначено за записом саме активної моделі, а не сумою пам'яті
+всіх процесів сервера.
+
+\section{Результати роботи}
+
+\subsection{Порівняння квантизацій}
+
+\begin{table}[H]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Модель} & \textbf{Файл, ГБ} & \textbf{RAM, ГБ} & \textbf{VRAM, ГБ} &
+\textbf{Запит, ток./с} & \textbf{Генерація, ток./с}\\
+\midrule
+Qwen2.5 3B Q4\_K\_M & 1,80 & 2,02 & 0,00 & 6215,31 & 13,50\\
+Qwen2.5 3B Q8\_0    & 3,06 & 3,28 & 0,00 & 3959,61 & 8,76\\
+\bottomrule
+\end{tabular}
+\caption{Фактичні результати локального бенчмарку}
+\end{table}
+
+Q4 займає на 41,3\% менше місця, використовує приблизно у 1,63 раза менше
+оперативної пам'яті та генерує токени приблизно у 1,54 раза швидше. На цьому
+CPU Q4 також частіше дотримувалася очікуваної послідовності інструментів,
+однак абсолютна якість остаточних відповідей обох моделей виявилася низькою.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[
+  group style={group size=2 by 2,horizontal sep=1.25cm,vertical sep=2.05cm},
+  width=0.43\textwidth,height=4.8cm,
+  ybar,
+  symbolic x coords={Q4,Q8},xtick=data,
+  enlarge x limits=0.32,
+  tick label style={font=\scriptsize},
+  label style={font=\scriptsize},
+  title style={font=\small\bfseries},
+  legend style={font=\scriptsize,draw=none,fill=none},
+  nodes near coords,
+  every node near coord/.append style={font=\scriptsize},
+  grid=major,grid style={gray!20}
+]
+\nextgroupplot[title={Розмір і пам'ять},ylabel={ГБ},ymin=0,ymax=3.8,
+  legend style={at={(0.5,-0.23)},anchor=north,legend columns=2}]
+\addplot[fill=blue!65] coordinates {(Q4,1.80) (Q8,3.06)};
+\addplot[fill=orange!75] coordinates {(Q4,2.02) (Q8,3.28)};
+\legend{Файл,RAM}
+
+\nextgroupplot[title={Обробка запиту},ylabel={токенів/с},ymin=0,ymax=7000]
+\addplot[fill=teal!70] coordinates {(Q4,6215.31) (Q8,3959.61)};
+
+\nextgroupplot[title={Швидкість генерації},ylabel={токенів/с},ymin=0,ymax=16]
+\addplot[fill=violet!65] coordinates {(Q4,13.50) (Q8,8.76)};
+
+\nextgroupplot[title={Якість критичних тестів},ylabel={правильних, \%},
+  ymin=0,ymax=105,
+  legend style={at={(0.5,-0.23)},anchor=north,legend columns=2}]
+\addplot[fill=blue!65] coordinates {(Q4,70) (Q8,50)};
+\addplot[fill=red!65] coordinates {(Q4,30) (Q8,10)};
+\legend{Tool call,Повна відповідь}
+\end{groupplot}
+\end{tikzpicture}
+\caption{Порівняння ресурсів, швидкості та якості моделей Q4 і Q8}
+\end{figure}
+
+\subsection{Демонстраційні сценарії}
+
+У всіх п'яти сценаріях мережеві дії завершилися коректно. Для базового потоку
+контролер отримав затримку 44 мс, вузький канал 10.0.3.2--10.0.3.3 із
+400 Мбіт/с і час 20,044 с. У другому сценарії модель зробила два зайві
+інформаційні виклики, але зрештою передала обидва вузли обслуговування у
+\texttt{avoid}. У п'ятому сценарії відмова не зачепила останній шлях; під час
+перебудови збережено межі потоку й список обходу.
+
+Повний журнал, включно з необробленими JSON-результатами, міститься у
+виконаному notebook. Нижче наведено всі виклики, їх аргументи та достатні для
+перевірки підсумки фактичних результатів.
+
+\input{generated_scenarios.tex}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\textwidth]{../output/topology_and_route.png}
+  \caption{Топологія та маршрут, установлений контролером}
+\end{figure}
+
+\subsection{Критичні тести}
+
+До набору включено звичайні, неоднозначні, помилкові та неможливі запити.
+Тест зараховується лише тоді, коли одночасно правильні мінімальна очікувана
+послідовність інструментів, аргументи та фінальна текстова відповідь. Тому
+зайві виклики не маскуються як успіх, а правильний tool call із неповним
+поясненням позначається окремо.
+
+\input{generated_critical.tex}
+
+Q4 правильно вибрала інструментальну частину у 7 із 10 тестів, Q8 --- у
+5 із 10. Повністю правильними, включно з фінальним текстом, стали відповідно
+3 із 10 (30\%) та 1 із 10 (10\%). По 4 фінальні відповіді кожної моделі
+містили достатні факти, але частина з них супроводжувалася зайвими викликами.
+Цей суворий підрахунок пояснює різницю зі старою методикою, яка фактично
+оцінювала лише наявність успішного tool call.
+
+\subsection{Пояснення маршруту моделлю}
+
+Контролерний журнал використано як єдине джерело фактів для пояснення.
+Вибраний маршрут з обходом мав затримку 44 мс, пропускну здатність вузького
+місця 400 Мбіт/с і час 20,044 с. Оптимальний маршрут без обмеження обходу
+проходив через 10.0.2.2, але мав такі самі затримку, вузьке місце та повний час.
+Ручна перевірка виявила такі неточності у відповіді Q4: текст подано російською
+замість української; оптимальний шлях помилково названо вибраним, хоча він
+проходить через заборонений 10.0.2.2; вузьке місце названо «максимальною
+пропускною здатністю» і «елементом з максимальною затримкою»; не наведено
+20,044 с; не сказано, що ключові метрики двох маршрутів однакові; відповідь
+обірвана посеред пункту. Автоматична перевірка додатково зафіксувала відсутність
+точного часу, повного вибраного шляху та порівняння рівних метрик. Отже текст
+LLM не можна використовувати без звіряння зі структурованим журналом.
+
+\section{Висновки}
+
+У роботі локально запущено Qwen2.5 3B у квантизаціях Q4 та Q8, реалізовано
+шість JSON Schema інструментів і повний агентний цикл із журналюванням. На
+даному обладнанні Q4 була компактнішою, швидшою та дала 30\% повністю
+правильних відповідей проти 10\% для Q8 за суворою методикою. Головний
+практичний висновок полягає в тому, що
+LLM доцільно використовувати як мовний інтерфейс і диспетчер інструментів, а
+маршрути, метрики та перевірки залишати детермінованому програмному модулю.
+
+\clearpage
+\section{Повний лістинг програми}
+
+Нижче наведено повний код, який безпосередньо міститься у виконаному Jupyter
+Notebook. Допоміжний файл використано лише для зручного включення лістингу до
+звіту; notebook не імпортує його.
+
+\VerbatimInput[fontsize=\scriptsize,numbers=left,breaklines=true,breakanywhere=true,frame=single]{lab5_listing.py}
+
+\end{document}

@@ -1,0 +1,7 @@
+variant,detected,expected,absolute_error,accuracy_percent
+original,24,24,0,100.00
+darkened,24,24,0,100.00
+brightened,24,24,0,100.00
+gaussian_noise,24,24,0,100.00
+uneven_light,24,24,0,100.00
+blurred,24,24,0,100.00

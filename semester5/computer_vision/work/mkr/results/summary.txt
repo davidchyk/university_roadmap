@@ -1,0 +1,4 @@
+Detected on original: 24
+Validation counts: [24, 24, 24, 24, 24, 24]
+Expected: 24
+Mean accuracy: 100.00%

@@ -1,0 +1,353 @@
+% Компіляція з каталогу docs:
+% lualatex --jobname="Давидчук_Артем_ІО-41" main.tex
+\documentclass[12pt,a4paper]{article}
+
+\usepackage{fontspec,polyglossia}
+\setdefaultlanguage{ukrainian}
+\setmainfont{NewComputerModern10}
+\setmonofont{Noto Sans Mono}[Scale=.84]
+\usepackage{amsmath,amssymb,array,booktabs,caption,enumitem,float,fvextra,geometry,graphicx,hyperref,longtable,microtype,tikz,titlesec,xcolor}
+\usetikzlibrary{arrows.meta,positioning}
+\geometry{left=2cm,right=2cm,top=2cm,bottom=2cm}
+\setlength{\parindent}{1.25cm}
+\setlength{\parskip}{0pt}
+\linespread{1.0}
+\setlength{\emergencystretch}{3em}
+\captionsetup{font=small,labelfont=bf,labelsep=endash}
+\titleformat{\section}{\normalfont\fontsize{14}{16}\selectfont\bfseries\centering}{\thesection.}{.6em}{}
+\titleformat{\subsection}{\normalfont\fontsize{12}{14}\selectfont\bfseries\centering}{\thesubsection.}{.6em}{}
+\titlespacing*{\section}{0pt}{1.3em}{.6em}
+\titlespacing*{\subsection}{0pt}{1em}{.4em}
+\hypersetup{unicode=true,colorlinks=true,linkcolor=black,urlcolor=blue,
+pdftitle={Модульна контрольна робота, завдання 3},pdfauthor={Давидчук Артем}}
+
+\newcommand{\studentName}{Давидчук А. М.}
+\newcommand{\studentGroup}{ІО-41}
+\newcommand{\recordBook}{4106}
+\newcommand{\teacherName}{Писарчук О.}
+\newcommand{\reportYear}{2026}
+
+\begin{document}
+\pagenumbering{gobble}
+\begin{titlepage}
+  \begin{center}
+    \includegraphics[width=.7\textwidth]{../../../../../templates/letterhead.png}
+  \end{center}
+  \begin{center}\large
+    Національний технічний університет України\\
+    «Київський політехнічний інститут імені Ігоря Сікорського»\\[1em]
+    Факультет інформатики та обчислювальної техніки\\
+    Кафедра обчислювальної техніки
+  \end{center}
+  \vfill
+  \begin{center}
+    \textbf{\LARGE Технології Computer Vision}\\[2em]
+    \textbf{\Large Звіт з модульної контрольної роботи}\\[.7em]
+    \parbox{.9\textwidth}{\centering
+      Завдання №3: «Підрахунок кількості об'єктів на цифровому
+      зображенні за геометричними ознаками»}
+  \end{center}
+  \vfill
+  \begin{flushright}
+    \begin{minipage}{.48\textwidth}
+      Виконав: студент 3 курсу ФІОТ,\\
+      групи \studentGroup\\
+      \textit{\studentName}\\
+      Залікова книжка № \recordBook\\[1em]
+      Перевірив: \textit{\teacherName}
+    \end{minipage}
+  \end{flushright}
+  \vfill
+  \begin{center}Київ --- \reportYear\end{center}
+\end{titlepage}
+\pagenumbering{arabic}
+
+\section{Завдання}
+
+\noindent\textbf{Завдання №3:} реалізувати підрахунок кількості об'єктів
+на цифровому зображенні, використовуючи геометричні ознаки. Джерело даних
+та об'єкти обрати самостійно.
+
+Номер завдання відповідає місяцю народження --- березню. Як об'єкти
+обрано монети, оскільки вони мають виразну геометричну ознаку --- близьку
+до кола форму. Метою практичної частини є побудова відтворюваного
+алгоритму, який знаходить кожну монету, нумерує її, підраховує загальну
+кількість і зберігає координати та геометричні параметри.
+
+Джерело даних --- тестове зображення \texttt{coins.png} із набору
+\texttt{skimage.data}: грецькі монети з Помпеїв, зображення з колекції
+Brooklyn Museum. У документації зазначено відсутність відомих обмежень
+авторського права. Розмір зображення --- $384\times303$ пікселі, еталонна
+кількість об'єктів, визначена вручну, --- 24.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=.68\textwidth]{../data/coins.png}
+  \caption{Вхідне цифрове зображення: 24 монети}
+\end{figure}
+
+\section{Аналіз існуючих підходів}
+
+Для підрахунку однотипних об'єктів на зображенні можуть застосовуватися
+такі підходи:
+
+\begin{enumerate}[leftmargin=*,itemsep=.25em]
+  \item \textbf{Бінаризація та зв'язні компоненти.} Після вибору порога
+  кожна ізольована біла область вважається об'єктом. Метод швидкий, але
+  чутливий до нерівномірного освітлення та внутрішньої текстури монет.
+  \item \textbf{Контури та геометрична фільтрація.} Контури можна
+  відбирати за площею, периметром, округлістю та опуклістю. Розриви межі
+  або внутрішні візерунки здатні створити кілька контурів для однієї монети.
+  \item \textbf{Distance transform і watershed.} Метод добре розділяє
+  об'єкти, що дотикаються, однак потребує якісної початкової маски та
+  коректних маркерів.
+  \item \textbf{Перетворення Гафа для кіл.} Використовує градієнти та
+  геометричну модель кола. Воно не потребує суцільної бінарної області:
+  достатньо, щоб істотна частина колової межі була видимою.
+  \item \textbf{Нейромережеві детектори.} YOLO, Faster R-CNN або
+  сегментаційні мережі можуть працювати зі складнішими сценами, але
+  потребують розміченого набору даних, навчання і значно більших ресурсів.
+\end{enumerate}
+
+Для наданого зображення форма об'єктів відома, монети не перекриваються,
+а їхні розміри лежать у відносно вузькому діапазоні. Тому застосування
+нейромережі було б надмірним, а перетворення Гафа безпосередньо виконує
+вимогу використовувати геометричні ознаки.
+
+\section{Основна ідея рішення}
+
+Алгоритм складається з чотирьох етапів:
+
+\begin{enumerate}[leftmargin=*,itemsep=.25em]
+  \item локальне вирівнювання контрасту методом CLAHE;
+  \item гаусове згладжування для послаблення текстури монет;
+  \item формування карти меж Canny для аналізу та контролю;
+  \item пошук кіл градієнтним перетворенням Гафа з обмеженнями на радіус
+  і мінімальну відстань між центрами.
+\end{enumerate}
+
+Кожне прийняте коло інтерпретується як одна монета. Результати сортуються
+по рядках згори вниз і зліва направо, нумеруються та записуються до CSV.
+Додаткове придушення перекриттів не дозволяє двом близьким кандидатам
+описувати ту саму фізичну монету.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+node distance=.58cm,
+block/.style={draw,rounded corners,align=center,minimum width=3.2cm,minimum height=.8cm,fill=blue!7},
+arrow/.style={-{Latex},thick}]
+\node[block](a){Вхідне зображення};
+\node[block,right=of a](b){CLAHE та\\Gaussian blur};
+\node[block,right=of b](c){Canny та\\градієнти};
+\node[block,below=of c](d){Перетворення\\Гафа};
+\node[block,left=of d](e){Геометричні\\обмеження};
+\node[block,left=of e](f){Нумерація,\\підрахунок, CSV};
+\draw[arrow](a)--(b)--(c)--(d)--(e)--(f);
+\end{tikzpicture}
+\caption{Структурна схема алгоритму}
+\end{figure}
+
+\section{Обґрунтування вибору методології}
+
+Коло з центром $(a,b)$ і радіусом $r$ описується рівнянням
+\begin{equation}
+  (x-a)^2+(y-b)^2=r^2.
+\end{equation}
+У параметричній формі точки межі задаються як
+\begin{equation}
+  x=a+r\cos\theta,\qquad y=b+r\sin\theta.
+\end{equation}
+Перетворення Гафа переносить крайові пікселі з простору зображення до
+простору параметрів $(a,b,r)$. Кандидати, за які проголосувала достатня
+кількість крайових пікселів, утворюють локальні максимуми акумулятора.
+
+Перед пошуком застосовується гаусове згладжування
+\begin{equation}
+G_{\sigma}(x,y)=\frac{1}{2\pi\sigma^2}
+\exp\left(-\frac{x^2+y^2}{2\sigma^2}\right),
+\end{equation}
+яке послаблює дрібні деталі рельєфу монет, зберігаючи їхню зовнішню межу.
+CLAHE вирівнює локальний контраст у невеликих плитках і обмежує
+підсилення шуму за допомогою \textit{clip limit}.
+
+Геометричні обмеження отримано з масштабу контрольного зображення:
+\begin{equation}
+  12\le r\le30\ \text{пікселів},\qquad
+  d(c_i,c_j)\ge28\ \text{пікселів}.
+\end{equation}
+Після первинного пошуку кандидати перевіряються ще раз: якщо відстань
+між центрами менша за $0{,}65(r_i+r_j)$, залишається кандидат із більшим
+радіусом. Це запобігає повторному підрахунку одного об'єкта.
+
+\section{Використані технології}
+
+\begin{itemize}[leftmargin=*,itemsep=.25em]
+  \item \textbf{Python 3} --- організація обчислювального pipeline,
+  аргументи командного рядка та збереження CSV;
+  \item \textbf{NumPy} --- матричні операції, генерація контрольних
+  спотворень та числові розрахунки;
+  \item \textbf{OpenCV} --- CLAHE, Gaussian blur, Canny,
+  \texttt{HoughCircles}, візуалізація і збереження зображень;
+  \item \textbf{unittest} --- автоматична перевірка еталонної кількості
+  на оригіналі та контрольних спотвореннях;
+  \item \textbf{LuaLaTeX} --- формування звіту.
+\end{itemize}
+
+Усі параметри детектора винесено у константи на початку програми. Це дає
+змогу адаптувати діапазон радіусів і чутливість до зображення іншого
+розміру без зміни структури алгоритму.
+
+\section{Структурні рішення скриптової реалізації}
+
+Проєкт має таку структуру:
+\begin{verbatim}
+mkr/
+|-- data/coins.png
+|-- src/main.py
+|-- tests/test_mkr.py
+|-- results/
+|   |-- 01_original.png ... 05_validation_montage.png
+|   |-- objects.csv, validation.csv, summary.txt
+|   `-- detected_*.png
+|-- docs/main.tex
+|-- requirements.txt
+`-- README.md
+\end{verbatim}
+
+Функція \texttt{preprocess} виконує підготовку зображення,
+\texttt{detect\_coins} повертає кола та діагностичні зображення,
+\texttt{remove\_overlaps} усуває дублікати, а
+\texttt{order\_by\_rows} забезпечує зрозумілу нумерацію. Функція
+\texttt{make\_validation\_images} створює детерміновані спотворення,
+тому експеримент можна точно повторити.
+
+Для кожного об'єкта у \texttt{objects.csv} зберігаються номер, координати
+центра, радіус і площа ідеалізованого кола
+\begin{equation}
+  S_i=\pi r_i^2.
+\end{equation}
+У контрольному запуску радіуси становлять 17--28 пікселів, а середній
+радіус --- 21,54 пікселя.
+
+\section{Результати}
+
+Проміжні результати показано на рис.~\ref{fig:stages}. Карта Canny
+містить внутрішні візерунки, але перетворення Гафа знаходить саме
+зовнішні колові межі.
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}{.48\textwidth}\centering
+    \includegraphics[width=\linewidth]{../results/02_preprocessed.png}\\[-.2em]
+    \small Попередня обробка
+  \end{minipage}\hfill
+  \begin{minipage}{.48\textwidth}\centering
+    \includegraphics[width=\linewidth]{../results/03_edges.png}\\[-.2em]
+    \small Карта меж Canny
+  \end{minipage}
+  \caption{Проміжні етапи обробки}
+  \label{fig:stages}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=.72\textwidth]{../results/04_detected.png}
+  \caption{Підсумкова нумерація: знайдено 24 монети}
+\end{figure}
+
+За ручною перевіркою кожне з 24 кіл відповідає окремій монеті; хибних
+спрацювань і пропущених монет немає. Отже, для контрольного зображення
+$TP=24$, $FP=0$, $FN=0$:
+\begin{equation}
+  Precision=\frac{TP}{TP+FP}=1,
+  \quad Recall=\frac{TP}{TP+FN}=1,
+  \quad F_1=1.
+\end{equation}
+
+Для перевірки стійкості сформовано п'ять додаткових варіантів того самого
+зображення. Лічильна точність визначається як
+\begin{equation}
+  A=\left(1-\frac{|N_{det}-N_{true}|}{N_{true}}\right)\cdot100\%.
+\end{equation}
+
+\begin{table}[H]
+\centering
+\caption{Перевірка стійкості підрахунку}
+\begin{tabular}{lrrr}
+\toprule
+Варіант & Еталон & Знайдено & Точність, \%\\
+\midrule
+Оригінал & 24 & 24 & 100\\
+Затемнення & 24 & 24 & 100\\
+Пересвічення & 24 & 24 & 100\\
+Гаусів шум, $\sigma=8$ & 24 & 24 & 100\\
+Нерівномірне освітлення & 24 & 24 & 100\\
+Гаусове розмиття & 24 & 24 & 100\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{../results/05_validation_montage.png}
+  \caption{Результати на контрольних спотвореннях}
+\end{figure}
+
+Автоматичні модульні тести підтвердили правильну кількість у всіх шести
+випадках. Середня лічильна точність у межах проведеного експерименту
+становить 100\%.
+
+\section{Аналіз результатів і висновки}
+
+Завдання №3 виконано відповідно до прямого формулювання: обрано джерело
+цифрових даних та тип об'єктів, реалізовано їх підрахунок саме за
+геометричною ознакою, отримано числові й візуальні результати та проведено
+верифікацію. На контрольному зображенні знайдено всі 24 монети без
+дублювань і пропусків. Результат зберігається не лише як зображення, а й
+у формі таблиць із координатами та радіусами.
+
+Експеримент зі зміною яскравості, шумом, нерівномірним освітленням і
+розмиттям показав стабільний результат. Це пояснюється поєднанням CLAHE,
+згладжування та геометричного голосування, яке не вимагає ідеально
+замкненої бінарної області.
+
+Отримані 100\% не слід трактувати як універсальну точність для довільних
+фотографій. Поточні радіуси задані у пікселях для масштабу тестового
+зображення; сильне перспективне спотворення, перекриття монет або
+некруглі об'єкти потребуватимуть нормування масштабу, watershed чи
+навченого детектора. У межах поставленої задачі обраний класичний метод
+є достатнім, пояснюваним і обчислювально легким.
+
+\section{Список використаних джерел}
+
+\begin{enumerate}[leftmargin=*,itemsep=.25em]
+  \item OpenCV. Hough Circle Transform.\\
+  \url{https://docs.opencv.org/4.x/d4/d70/tutorial_hough_circle.html}
+  \item OpenCV. Canny Edge Detection.\\
+  \url{https://docs.opencv.org/4.x/da/d22/tutorial_py_canny.html}
+  \item scikit-image. \texttt{skimage.data.coins}.\\
+  \url{https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.coins}
+  \item Szeliski R. \textit{Computer Vision: Algorithms and Applications}.
+  Springer, 2022.
+\end{enumerate}
+
+\section{Лістинг основної програми}
+\VerbatimInput[fontsize=\small,numbers=left,breaklines=true,breakanywhere=true,frame=single]{../src/main.py}
+
+\section{Лістинг автоматичних тестів}
+\VerbatimInput[fontsize=\small,numbers=left,breaklines=true,breakanywhere=true,frame=single]{../tests/test_mkr.py}
+
+\IfFileExists{birth_confirmation.png}{
+\clearpage
+\section*{Підтвердження вибору номера завдання}
+\addcontentsline{toc}{section}{Підтвердження вибору номера завдання}
+\noindent Завдання №3 обрано за місяцем народження --- березнем.
+\begin{figure}[H]
+\centering
+\includegraphics[width=.9\textwidth,height=.78\textheight,keepaspectratio]{birth_confirmation.png}
+\caption{Підтвердження місяця народження}
+\end{figure}
+}{}
+
+\end{document}

@@ -11,7 +11,7 @@ digraph Architecture {
   vision [label="Підсистема технічного зору\nокремий процес", fillcolor="#E5F6E9", color="#3E7A50"];
   picker2 [label="Контролер Picker2\nокремий процес"];
 
-  belt [label="Конвеєр\nтестова модель", shape=component, fillcolor="#F5F5F5"];
+  belt [label="Конвеєр\nCoppeliaSim", shape=component, fillcolor="#F5F5F5"];
   robot1 [label="ABB IRB-140\nPicker1", shape=component, fillcolor="#F5F5F5"];
   camera [label="Камера / RGB", shape=component, fillcolor="#F5F5F5"];
   robot2 [label="ABB IRB-140\nPicker2", shape=component, fillcolor="#F5F5F5"];

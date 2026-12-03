@@ -35,8 +35,13 @@ def controller_process(
     endpoint: str,
     stop_event: Event,
     operation_time: float = 0.12,
+    coppelia_port: int | None = None,
 ) -> None:
     """Run one local controller with ACK, heartbeat and idempotency support."""
+
+    if coppelia_port is not None:
+        coppelia_controller_process(identity, endpoint, stop_event, coppelia_port)
+        return
 
     context = zmq.Context()
     socket = context.socket(zmq.DEALER)
@@ -143,6 +148,107 @@ def controller_process(
                 operation.ack_at = now
                 operation.finish_at = now + float(request.payload.get("pause", 0.8)) + 0.02
                 paused_until = now + float(request.payload.get("pause", 0.8))
+    finally:
+        socket.close(0)
+        context.term()
+
+
+def coppelia_controller_process(
+    identity: str,
+    endpoint: str,
+    stop_event: Event,
+    coppelia_port: int,
+) -> None:
+    """Run a distributed worker that performs real CoppeliaSim operations."""
+
+    from coppelia_backend import CoppeliaBackend
+
+    backend = CoppeliaBackend(identity, coppelia_port)
+    context = zmq.Context()
+    socket = context.socket(zmq.DEALER)
+    socket.setsockopt(zmq.IDENTITY, identity.encode("utf-8"))
+    socket.connect(endpoint)
+    poller = zmq.Poller()
+    poller.register(socket, zmq.POLLIN)
+    completed: dict[str, Message] = {}
+    next_heartbeat = 0.0
+
+    socket.send(Message(kind="HELLO", component=identity, status="READY").encode())
+
+    try:
+        while not stop_event.is_set():
+            now = time.monotonic()
+            if now >= next_heartbeat:
+                socket.send(
+                    Message(kind="HEARTBEAT", component=identity, status="ALIVE").encode()
+                )
+                next_heartbeat = now + 0.20
+
+            events = dict(poller.poll(20))
+            if socket not in events:
+                continue
+
+            request = Message.decode(socket.recv())
+            if request.kind != "COMMAND":
+                continue
+
+            if request.operation_id in completed:
+                previous = completed[request.operation_id]
+                socket.send(
+                    Message(
+                        kind="RESULT",
+                        component=identity,
+                        operation_id=request.operation_id,
+                        command=request.command,
+                        status="DUPLICATE",
+                        payload={"original_status": previous.status, **previous.payload},
+                    ).encode()
+                )
+                continue
+
+            if request.command == "PAUSE_LINK":
+                time.sleep(float(request.payload.get("pause", 0.8)))
+
+            ack_delay = float(request.payload.get("ack_delay", 0.0))
+            if ack_delay > 0:
+                time.sleep(ack_delay)
+            socket.send(
+                Message(
+                    kind="ACK",
+                    component=identity,
+                    operation_id=request.operation_id,
+                    command=request.command,
+                    status="ACCEPTED",
+                ).encode()
+            )
+
+            if request.payload.get("force_error"):
+                status = "ERROR"
+                payload = {"error_code": "DEVICE_FAULT"}
+            elif request.command == "PAUSE_LINK":
+                status = "DONE"
+                payload = {"link_restored": True}
+            else:
+                try:
+                    payload = backend.execute(request.command, request.payload)
+                    status = "DONE"
+                except Exception as error:
+                    status = "ERROR"
+                    payload = {
+                        "error_code": type(error).__name__,
+                        "message": str(error),
+                    }
+
+            result = Message(
+                kind="RESULT",
+                component=identity,
+                operation_id=request.operation_id,
+                command=request.command,
+                status=status,
+                payload=payload,
+            )
+            completed[request.operation_id] = result
+            socket.send(result.encode())
     finally:
         socket.close(0)
         context.term()

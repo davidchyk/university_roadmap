@@ -1,0 +1,12 @@
+LAB 7 RESULTS
+map=6x6, holes=(8, 16, 19, 27), H=100, gamma=0.95, episodes=20000
+
+Рівноймовірна π₁
+  v_pi(s0) = 0.001796
+  theory: success=0.006605, hole=0.993293, truncated=0.000102
+  simulation: success=0.006200, hole=0.993750, truncated=0.000050, mean_discounted_return=0.001818, mean_length=14.655750
+
+Детермінована π₂
+  v_pi(s0) = 0.009292
+  theory: success=0.032152, hole=0.967809, truncated=0.000039
+  simulation: success=0.032600, hole=0.967400, truncated=0.000000, mean_discounted_return=0.009307, mean_length=12.105700

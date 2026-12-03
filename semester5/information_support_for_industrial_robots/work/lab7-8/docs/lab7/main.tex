@@ -1,0 +1,213 @@
+% Compile with LuaLaTeX
+\documentclass[12pt,a4paper]{article}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{ukrainian}
+\setmainfont{NewComputerModern10}
+\setsansfont{Noto Sans}
+\setmonofont{Noto Sans Mono}[Scale=0.78]
+\usepackage{amsmath,amssymb,booktabs,caption,float,geometry,graphicx,microtype,titlesec,xcolor,array,tabularx,listings,needspace}
+\usepackage[
+  unicode,
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=blue,
+  pdftitle={ІО-41, Давидчук Артем, Інформаційне забезпечення промислових роботів, Лабораторна робота №7},
+  pdfauthor={Давидчук Артем},
+  pdfsubject={Основи навчання з підкріпленням у середовищі FrozenLake}
+]{hyperref}
+\geometry{left=2cm,right=2cm,top=2cm,bottom=2cm}
+\setlength{\parindent}{1.25cm}
+\linespread{1.06}
+\titleformat{\section}{\normalfont\fontsize{14}{16}\selectfont\bfseries}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.1em}{0.5em}
+\captionsetup{font=small,labelfont=bf,labelsep=endash}
+\renewcommand{\arraystretch}{1.17}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\providecommand{\labroot}{../..}
+\lstset{basicstyle=\ttfamily\scriptsize,breaklines=true,frame=single,
+  backgroundcolor=\color{gray!6},numbers=left,numberstyle=\tiny,
+  xleftmargin=1.2em,framexleftmargin=1em,language=Python,
+  showstringspaces=false,columns=fullflexible}
+
+\begin{document}
+\ifdefined\combinedreport
+\else
+\pagenumbering{gobble}
+\begin{titlepage}
+  \begin{center}\includegraphics[width=0.7\textwidth]{../../../../../../templates/letterhead.png}\end{center}
+  \begin{center}\large
+    Національний технічний університет України\\
+    «Київський політехнічний інститут імені Ігоря Сікорського»\\[1em]
+    Факультет інформатики та обчислювальної техніки\\
+    Кафедра обчислювальної техніки
+  \end{center}
+  \vfill
+  \begin{center}
+    \textbf{\LARGE Інформаційне забезпечення\\промислових роботів}\\[2em]
+    \textbf{\Large Комп'ютерний практикум №7}\\[0.7em]
+    \parbox{0.9\textwidth}{\centering
+      «Основи навчання з підкріпленням. Середовище»}
+  \end{center}
+  \vfill
+  \begin{flushright}\begin{minipage}{0.48\textwidth}
+    Виконав: студент групи ІО-41\\
+    \textit{Давидчук Артем}\\[1em]
+    Перевірив: \textit{Тюляков Дмитро Ігорович}
+  \end{minipage}\end{flushright}
+  \vfill
+  \begin{center}Київ --- 2026\end{center}
+\end{titlepage}
+\pagenumbering{arabic}
+\fi
+
+\section{Мета роботи}
+Навчитися описувати дискретний марковський процес прийняття рішень,
+будувати матрицю переходів для заданої політики, досліджувати розподіли
+станів та обчислювати функцію цінності. Порівняти точні розрахунки з
+результатами моделювання траєкторій агента.
+
+\section{Середовище FrozenLake}
+Створено власну карту $6\times6$ із 36 станами. Початковий стан
+$s_0=0$, цільовий стан $s_G=35$, ополонки розташовані у станах
+$8$, $16$, $19$ та $27$. Від старту до цілі існує безпечний маршрут.
+Епізод обмежено $H=100$ кроками, а середовище створено з параметром
+\texttt{is\_slippery=True}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.68\textwidth]{\labroot/results/lab7/map_numbered.png}
+  \caption{Власна карта FrozenLake з номерами станів}
+  \label{fig:map}
+\end{figure}
+
+Доступні дії: $0$ --- ліворуч, $1$ --- вниз, $2$ --- праворуч,
+$3$ --- вгору. Через ковзання вибрана дія не гарантує відповідного
+переміщення: середовище з однаковою ймовірністю виконує заданий або один
+із двох суміжних напрямків. Наприклад, команда руху праворуч може привести
+агента вгору, праворуч або вниз.
+
+\section{Досліджувані політики}
+Перша політика $\pi_1$ є рівноймовірною:
+\[
+  \pi_1(a\mid s)=\frac14,\qquad a\in\{0,1,2,3\}.
+\]
+Друга політика $\pi_2$ є детермінованою. На верхньому рядку агент рухається
+праворуч, у правому стовпці --- вниз, а з інших клітин повертається до
+верхньої межі. Вона не оптимізувалася методами навчання.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.62\textwidth]{\labroot/results/lab7/policy_deterministic.png}
+  \caption{Дії власної детермінованої політики $\pi_2$}
+  \label{fig:policy}
+\end{figure}
+
+\section{Математична модель}
+Модель Gymnasium $P[s][a]$ містить кортежі
+$(p,s',r,\mathrm{terminated})$. Для заданої політики побудовано матрицю
+переходів
+\[
+  T_\pi(s,s')=\sum_a \pi(a\mid s)P(s'\mid s,a).
+\]
+Сума кожного рядка $T_\pi$ дорівнює одиниці. Термінальні стани подано як
+поглинальні. Початковий розподіл $\mu_0$ зосереджено у стані $0$, а
+розподіл після $k$ кроків обчислено за формулою
+\[
+  \mu_k=\mu_0T_\pi^k.
+\]
+Маса ймовірності у стані $35$ визначає успіх, сума мас у станах-ополонках
+--- невдачу, а маса у нетермінальних станах після $H$ кроків --- зупинку
+за лімітом.
+
+Для $\gamma=0.95$ функцію цінності знайдено з рівняння Беллмана:
+\[
+  v_\pi=r_\pi+\gamma T_\pi v_\pi,
+  \qquad
+  v_\pi=(I-\gamma T_\pi)^{-1}r_\pi.
+\]
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{\labroot/results/lab7/value_functions.png}
+  \caption{Функції цінності станів для двох політик}
+  \label{fig:values}
+\end{figure}
+
+\section{Моделювання та результати}
+Для кожної політики змодельовано 20,000 епізодів із фіксованим seed
+$317$. Визначено успішність, частки потрапляння в ополонки і зупинок за
+лімітом, середній дисконтований дохід та середню довжину епізоду.
+
+\begin{table}[H]
+\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}p{0.21\textwidth}p{0.12\textwidth}p{0.14\textwidth}p{0.14\textwidth}p{0.14\textwidth}Y@{}}
+\toprule
+\textbf{Політика} & $v_\pi(s_0)$ & \textbf{Успіх, теор.} & \textbf{Успіх, мод.} & \textbf{Ополонка, мод.} & \textbf{Середній $G_0$} \\
+\midrule
+Рівноймовірна $\pi_1$ & 0.001796 & 0.006605 & 0.006200 & 0.993750 & 0.001818 \\
+Детермінована $\pi_2$ & 0.009292 & 0.032152 & 0.032600 & 0.967400 & 0.009307 \\
+\bottomrule
+\end{tabularx}
+\caption{Порівняння політик}
+\label{tab:results}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.94\textwidth]{\labroot/results/lab7/outcomes_comparison.png}
+  \caption{Порівняння розрахованих і змодельованих результатів}
+  \label{fig:outcomes}
+\end{figure}
+
+Розбіжність теоретичної та змодельованої успішності не перевищила
+$4.5\cdot10^{-4}$. За теоретичним розрахунком детермінована політика у
+$4.87$ раза частіше досягала
+цілі та мала у $5.17$ раза більшу цінність початкового стану. Низькі
+абсолютні значення обох політик пояснюються ковзанням і тим, що жодна з
+них не була оптимізована.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{\labroot/results/lab7/state_distributions.png}
+  \caption{Розподіли ймовірностей станів після 100 кроків}
+  \label{fig:distribution}
+\end{figure}
+
+\clearpage
+\section{Фрагменти програми}
+Карта й параметри середовища задані явно, тому експеримент повністю
+відтворюється.
+\lstinputlisting[firstline=16,lastline=27,caption={Карта та основні параметри середовища}]{\labroot/src/frozenlake_core.py}
+
+Матриця політики формується зі моделі переходів, після чого виконується
+точне розв'язання рівняння Беллмана.
+\begin{lstlisting}[caption={Матриця переходів і функція цінності}]
+def policy_transition_reward(policy, p_actions, r_actions):
+    transition = np.einsum("sa,asj->sj", policy, p_actions)
+    reward = np.einsum("sa,as->s", policy, r_actions)
+    return transition, reward
+
+def exact_policy_value(policy, p_actions, r_actions, gamma):
+    transition, reward = policy_transition_reward(
+        policy, p_actions, r_actions
+    )
+    values = np.linalg.solve(
+        np.eye(N_STATES) - gamma * transition, reward
+    )
+    q_values = r_actions.T + gamma * np.einsum(
+        "asj,j->sa", p_actions, values
+    )
+    return values, q_values
+\end{lstlisting}
+
+\section{Висновки}
+У роботі створено власне стохастичне середовище FrozenLake, побудовано
+матриці $T_\pi$, розподіли станів і функції цінності для двох політик.
+Результати 20,000 епізодів узгодилися з точними ймовірнісними
+розрахунками. Власна детермінована політика перевершила випадкову, однак
+ковзання суттєво зменшило її успішність. Цінність $v_\pi(s_0)$ враховує
+не лише ймовірність успіху, а й час до винагороди, тому ці показники не є
+тотожними.
+
+\end{document}

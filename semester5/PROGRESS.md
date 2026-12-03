@@ -23,6 +23,7 @@
     - Lab 7 (10 Nov) [completed, -]
     - Lab 8 (15 Nov) [completed, -]
     - Lab 9 (20 Nov) [completed, -]
+    - MKR            [completed, -]
 
 3. intro ai:
     - Lab 1          [completed, def]
@@ -34,10 +35,10 @@
 4. information support for industrial robots:
     - Lab 1/2 (7 Oct)  [completed, def]
     - Lab 3 (21 Oct)   [completed, def]
-    - Lab 4 (25 Oct)   [completed, ndef]
-    - Lab 5 (11 Nov)   [completed, ndef]
-    - Lab 6 (11 Nov)   [completed, ndef]
-    - Lab 7/8 (31 Dec) []
+    - Lab 4 (25 Oct)   [completed, def]
+    - Lab 5 (11 Nov)   [completed, def]
+    - Lab 6 (11 Nov)   [completed, def]
+    - Lab 7/8 (31 Dec) [completed, ndef]
 
 5. ca2:
     - Lab 1 (22 Sep) [completed, -]
@@ -54,12 +55,11 @@
     - Lab 4 ()       [completed, ndef]
     - Lab 5 ()       [completed, ndef]
     - Lab 6 ()       [completed, ndef]
-    - Lab 7 ()       [completed, ndef]
-    - Lab 8 ()       [completed, ndef]
+    - Lab 7 ()       [completed, def]
+    - Lab 8 ()       [completed, def]
 
 7. computer network:
-    - Lab 1,2,3,4,5 [completed, def]
-    - Lab 6,7,8,9 ()
+    - Lab 1,2,3,4,5,6,7,8,9 [completed, def]
 
 ## Opened Courses
 

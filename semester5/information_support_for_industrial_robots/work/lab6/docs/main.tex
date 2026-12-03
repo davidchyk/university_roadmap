@@ -5,7 +5,7 @@
 \setdefaultlanguage{ukrainian}
 \setmainfont{NewComputerModern10}
 \setsansfont{Noto Sans}
-\setmonofont{Noto Sans Mono}[Scale=0.78]
+\setmonofont{Noto Sans Mono}[Scale=0.82]
 \usepackage{amsmath,booktabs,caption,float,geometry,graphicx,microtype,titlesec,xcolor,array,tabularx,listings,needspace,enumitem}
 \usepackage[
   unicode,
@@ -25,10 +25,11 @@
 \renewcommand{\arraystretch}{1.17}
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 \definecolor{codebg}{RGB}{247,248,250}
-\lstset{basicstyle=\ttfamily\scriptsize,breaklines=true,frame=single,
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,frame=single,
   backgroundcolor=\color{codebg},numbers=left,numberstyle=\tiny,
-  xleftmargin=1.2em,framexleftmargin=1em,language=Python,
-  showstringspaces=false,columns=fullflexible}
+  xleftmargin=1.4em,framexleftmargin=1.1em,language=Python,
+  showstringspaces=false,columns=fullflexible,keepspaces=true,
+  captionpos=t,aboveskip=0.6em,belowskip=0.8em}
 \setlist[itemize]{leftmargin=1.8em,itemsep=0.15em,topsep=0.25em}
 
 \begin{document}
@@ -76,8 +77,9 @@
 На відміну від лабораторної роботи №5, де один скінченний автомат
 послідовно керував усією коміркою, у цій роботі керування розподілено:
 координатор і чотири локальні контролери виконуються як окремі процеси.
-Для відтворюваного тестування контролери обладнання реалізовано як тестові
-моделі; їхні інтерфейси відповідають пристроям сцени CoppeliaSim.
+Кожен локальний контролер має власне з'єднання ZeroMQ Remote API та
+безпосередньо виконує свою операцію у спільній сцені CoppeliaSim. Для
+відтворюваних аварійних тестів передбачено окремий режим тестових моделей.
 
 \begin{figure}[H]
   \centering
@@ -98,7 +100,10 @@
 підключаються до нього через сокети \texttt{DEALER}. Обмін виконується
 через TCP за допомогою ZeroMQ; повідомлення кодуються у JSON. Така схема
 дає змогу адресувати контролери за ідентифікатором та незалежно перевіряти
-кожен компонент.
+кожен компонент. Отримавши команду, локальний процес підтверджує її через
+\texttt{ACK}, виконує фізичну дію через Remote API і повертає
+\texttt{RESULT}. Ідентифікатор створеної кульки передається від конвеєра
+до обох маніпуляторів і підсистеми зору в полі \texttt{payload}.
 
 \begin{figure}[H]
   \centering
@@ -220,22 +225,90 @@ IR 30004 & Heartbeat & Лічильник активності контроле�
 Метод \texttt{execute} надсилає команду, окремо контролює час очікування
 ACK і RESULT та відкидає повідомлення з іншим номером операції.
 
-\lstinputlisting[firstline=104,lastline=135,caption={Обмін командою та контроль тайм-аутів},label={lst:execute}]{../src/main.py}
+\Needspace{0.36\textheight}
+\begin{lstlisting}[caption={Обмін командою та контроль тайм-аутів},label={lst:execute}]
+operation_id = operation_id or f"op-{next(self.sequence):04d}"
+self._send(target, command(target, operation_id, name, **payload))
+
+ack_deadline = time.monotonic() + ack_timeout
+result_deadline = None
+while True:
+    deadline = result_deadline or ack_deadline
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        phase = "RESULT" if result_deadline else "ACK"
+        raise TimeoutError(f"{target} {phase} timeout")
+
+    message = self._receive_once(int(remaining * 1000))
+    if message is None or message.operation_id != operation_id:
+        continue
+    if message.kind == "RESULT":
+        return message
+    if message.kind == "ACK":
+        result_deadline = time.monotonic() + result_timeout
+\end{lstlisting}
 
 Штатний цикл утворюється послідовністю чотирьох адресних команд. Результат
 камери передається контролеру другого маніпулятора як параметр.
 
-\lstinputlisting[firstline=137,lastline=146,caption={Послідовність одного циклу сортування},label={lst:cycle}]{../src/main.py}
+\Needspace{0.25\textheight}
+\begin{lstlisting}[caption={Послідовність одного циклу сортування},label={lst:cycle}]
+feed = self.execute("conveyor", "FEED_BALL", cycle=cycle)
+ball_handle = feed.payload["ball_handle"]
+
+self.execute("picker1", "MOVE_TO_TABLE",
+             cycle=cycle, ball_handle=ball_handle)
+vision = self.execute("vision", "CLASSIFY",
+                      cycle=cycle, ball_handle=ball_handle)
+colour = vision.payload["colour"]
+self.execute("picker2", "SORT_TO_BIN",
+             cycle=cycle, colour=colour,
+             ball_handle=ball_handle)
+\end{lstlisting}
+
+Кожний локальний процес створює власний клієнт Remote API та отримує лише
+ті об'єкти сцени, за які він відповідає. Наприклад, контролер
+\texttt{Picker1} виконує наближення, захоплення, перенесення, відпускання
+кульки і повернення маніпулятора у початкову позицію.
+
+\Needspace{0.25\textheight}
+\begin{lstlisting}[caption={Фізична операція контролера Picker1 у CoppeliaSim},label={lst:physical}]
+def _picker1(self, payload):
+    ball = self._ball(payload)
+    self._move([*PICKUP, SAFE_Z])
+    self._move([*PICKUP, GRASP_Z])
+    self._attach(ball)
+    self._move([*TABLE, SAFE_Z])
+    self._move([*TABLE, GRASP_Z])
+    self._release(ball, [*TABLE, BALL_Z])
+    self._move(self.home)
+    return {"ball_handle": ball, "placed_on_table": True}
+\end{lstlisting}
 
 Локальний контролер зберігає результати завершених операцій. Якщо команда
 з тим самим \texttt{operation\_id} надходить повторно, фізична дія не
 запускається.
 
-\lstinputlisting[firstline=116,lastline=139,caption={Ідемпотентна обробка команди локальним контролером},label={lst:duplicate}]{../src/controller.py}
+\Needspace{0.28\textheight}
+\begin{lstlisting}[caption={Ідемпотентна обробка команди},label={lst:duplicate}]
+if request.operation_id in completed:
+    previous = completed[request.operation_id]
+    socket.send(Message(
+        kind="RESULT",
+        component=identity,
+        operation_id=request.operation_id,
+        command=request.command,
+        status="DUPLICATE",
+        payload={"original_status": previous.status,
+                 **previous.payload},
+    ).encode())
+    continue
+\end{lstlisting}
 
 \section{Інтеграційне тестування}
-Запущено три штатні цикли, після чого автоматично виконано всі передбачені
-аварійні сценарії. Після скидання проведено ще один повний цикл.
+У штатному режимі цикли виконуються безпосередньо у CoppeliaSim. Окремо в режимі
+тестових моделей запущено три цикли, після чого автоматично виконано всі
+передбачені аварійні сценарії. Після скидання проведено ще один повний цикл.
 
 \begin{table}[H]
 \centering\small\setlength{\tabcolsep}{4pt}
@@ -268,15 +341,17 @@ ACK і RESULT та відкидає повідомлення з іншим но�
 успішно.
 
 \section{Запуск}
-У каталозі \texttt{lab6} виконати:
+Спочатку необхідно відкрити \texttt{src/main.ttt} у CoppeliaSim і залишити
+симуляцію зупиненою. У каталозі \texttt{lab6} виконати:
 \begin{lstlisting}[numbers=none,language={}]
 python src/main.py --cycles 3
+python src/main.py --cycles 3 --mock
 python src/test_distributed.py
 \end{lstlisting}
-Перший виклик запускає демонстрацію та створює
-\texttt{logs/integration.log}; другий запускає повторювані автоматичні
-перевірки. Для перегляду початкової робототехнічної комірки слід відкрити
-\texttt{src/main.ttt} у CoppeliaSim.
+Перший виклик запускає фізичну демонстрацію у сцені та створює
+\texttt{logs/integration.log}. Параметр \texttt{--mock} вмикає швидку
+програмну модель без CoppeliaSim, а останній виклик запускає повторювані
+автоматичні перевірки протоколу й аварійних сценаріїв.
 
 \section{Висновки}
 У роботі централізований автомат сортувальної комірки перетворено на

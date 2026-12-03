@@ -11,6 +11,7 @@ import argparse
 import itertools
 import logging
 import multiprocessing as mp
+import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -37,7 +38,7 @@ class TestSummary:
 
 
 class Coordinator:
-    def __init__(self, endpoint: str, log_path: Path) -> None:
+    def __init__(self, endpoint: str, log_path: Path, result_timeout: float = 1.50) -> None:
         self.endpoint = endpoint
         self.started_at = time.monotonic()
         self.sequence = itertools.count(1)
@@ -49,6 +50,7 @@ class Coordinator:
         self.last_seen: dict[str, float] = {}
         self.inbox: list[Message] = []
         self.summary = TestSummary()
+        self.result_timeout = result_timeout
 
         log_path.parent.mkdir(parents=True, exist_ok=True)
         self.logger = logging.getLogger(f"cw6-{id(self)}")
@@ -108,10 +110,11 @@ class Coordinator:
         *,
         operation_id: str | None = None,
         ack_timeout: float = 0.50,
-        result_timeout: float = 1.50,
+        result_timeout: float | None = None,
         **payload: object,
     ) -> Message:
         operation_id = operation_id or f"op-{next(self.sequence):04d}"
+        result_timeout = self.result_timeout if result_timeout is None else result_timeout
         self._send(target, command(target, operation_id, name, **payload))
 
         ack_deadline = time.monotonic() + ack_timeout
@@ -135,13 +138,38 @@ class Coordinator:
                 result_deadline = time.monotonic() + result_timeout
 
     def run_cycle(self, cycle: int) -> None:
-        self.execute("conveyor", "FEED_BALL", cycle=cycle)
-        self.execute("picker1", "MOVE_TO_TABLE", cycle=cycle)
-        vision = self.execute("vision", "CLASSIFY", cycle=cycle)
+        feed = self.execute("conveyor", "FEED_BALL", cycle=cycle)
+        if feed.status != "DONE":
+            raise RuntimeError(f"Conveyor failed: {feed.payload}")
+        ball_handle = feed.payload.get("ball_handle")
+
+        picker1 = self.execute(
+            "picker1",
+            "MOVE_TO_TABLE",
+            cycle=cycle,
+            ball_handle=ball_handle,
+        )
+        if picker1.status != "DONE":
+            raise RuntimeError(f"Picker1 failed: {picker1.payload}")
+
+        vision = self.execute(
+            "vision",
+            "CLASSIFY",
+            cycle=cycle,
+            ball_handle=ball_handle,
+        )
         if vision.status != "DONE":
-            raise RuntimeError("Vision subsystem failed")
+            raise RuntimeError(f"Vision subsystem failed: {vision.payload}")
         colour = str(vision.payload["colour"])
-        self.execute("picker2", "SORT_TO_BIN", cycle=cycle, colour=colour)
+        picker2 = self.execute(
+            "picker2",
+            "SORT_TO_BIN",
+            cycle=cycle,
+            colour=colour,
+            ball_handle=ball_handle,
+        )
+        if picker2.status != "DONE":
+            raise RuntimeError(f"Picker2 failed: {picker2.payload}")
         self.summary.normal_cycles += 1
         self.log("coordinator", f"cycle-{cycle}", "CYCLE", f"completed; colour={colour}")
 
@@ -183,17 +211,41 @@ class Coordinator:
         self.summary.restart_completed = True
 
 
-def run_demo(cycles: int, endpoint: str, log_path: Path, run_tests: bool = True) -> TestSummary:
+def run_demo(
+    cycles: int,
+    endpoint: str,
+    log_path: Path,
+    run_tests: bool = True,
+    coppelia_port: int | None = None,
+) -> TestSummary:
+    remote_client = None
+    sim = None
+    started_simulation = False
+    if coppelia_port is not None:
+        sys.path.insert(0, "/opt/coppeliasim/programming/zmqRemoteApi/clients/python/src")
+        from coppeliasim_zmqremoteapi_client import RemoteAPIClient
+
+        remote_client = RemoteAPIClient("localhost", coppelia_port)
+        sim = remote_client.require("sim")
+        if sim.getSimulationState() == sim.simulation_stopped:
+            sim.startSimulation()
+            started_simulation = True
+            time.sleep(0.25)
+
     stop_event = mp.Event()
     processes = [
         mp.Process(
             target=controller_process,
-            args=(component, endpoint, stop_event),
+            args=(component, endpoint, stop_event, 0.12, coppelia_port),
             name=f"cw6-{component}",
         )
         for component in COMPONENTS
     ]
-    coordinator = Coordinator(endpoint, log_path)
+    coordinator = Coordinator(
+        endpoint,
+        log_path,
+        result_timeout=30.0 if coppelia_port is not None else 1.50,
+    )
 
     try:
         for process in processes:
@@ -212,12 +264,20 @@ def run_demo(cycles: int, endpoint: str, log_path: Path, run_tests: bool = True)
                 process.terminate()
                 process.join(timeout=1.0)
         coordinator.close()
+        if started_simulation and sim is not None:
+            sim.stopSimulation()
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cycles", type=int, default=3)
     parser.add_argument("--endpoint", default=DEFAULT_ENDPOINT)
+    parser.add_argument("--port", type=int, default=23000, help="CoppeliaSim ZMQ port")
+    parser.add_argument(
+        "--mock",
+        action="store_true",
+        help="use test controllers without connecting to CoppeliaSim",
+    )
     parser.add_argument(
         "--log",
         type=Path,
@@ -229,7 +289,13 @@ def parse_args() -> argparse.Namespace:
 
 if __name__ == "__main__":
     args = parse_args()
-    result = run_demo(args.cycles, args.endpoint, args.log, not args.no_tests)
+    result = run_demo(
+        args.cycles,
+        args.endpoint,
+        args.log,
+        not args.no_tests,
+        None if args.mock else args.port,
+    )
     print(
         "SUMMARY",
         {

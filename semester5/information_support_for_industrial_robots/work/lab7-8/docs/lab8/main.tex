@@ -1,0 +1,231 @@
+% Compile with LuaLaTeX
+\documentclass[12pt,a4paper]{article}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{ukrainian}
+\setmainfont{NewComputerModern10}
+\setsansfont{Noto Sans}
+\setmonofont{Noto Sans Mono}[Scale=0.76]
+\usepackage{amsmath,amssymb,booktabs,caption,float,geometry,graphicx,microtype,titlesec,xcolor,array,tabularx,listings,needspace}
+\usepackage[
+  unicode,
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=blue,
+  pdftitle={ІО-41, Давидчук Артем, Інформаційне забезпечення промислових роботів, Лабораторна робота №8},
+  pdfauthor={Давидчук Артем},
+  pdfsubject={Методи навчання з підкріпленням для керування у FrozenLake}
+]{hyperref}
+\geometry{left=2cm,right=2cm,top=2cm,bottom=2cm}
+\setlength{\parindent}{1.25cm}
+\linespread{1.06}
+\titleformat{\section}{\normalfont\fontsize{14}{16}\selectfont\bfseries}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.1em}{0.5em}
+\captionsetup{font=small,labelfont=bf,labelsep=endash}
+\renewcommand{\arraystretch}{1.17}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\providecommand{\labroot}{../..}
+\lstset{basicstyle=\ttfamily\scriptsize,breaklines=true,frame=single,
+  backgroundcolor=\color{gray!6},numbers=left,numberstyle=\tiny,
+  xleftmargin=1.2em,framexleftmargin=1em,language=Python,
+  showstringspaces=false,columns=fullflexible}
+
+\begin{document}
+\ifdefined\combinedreport
+\else
+\pagenumbering{gobble}
+\begin{titlepage}
+  \begin{center}\includegraphics[width=0.7\textwidth]{../../../../../../templates/letterhead.png}\end{center}
+  \begin{center}\large
+    Національний технічний університет України\\
+    «Київський політехнічний інститут імені Ігоря Сікорського»\\[1em]
+    Факультет інформатики та обчислювальної техніки\\
+    Кафедра обчислювальної техніки
+  \end{center}
+  \vfill
+  \begin{center}
+    \textbf{\LARGE Інформаційне забезпечення\\промислових роботів}\\[2em]
+    \textbf{\Large Комп'ютерний практикум №8}\\[0.7em]
+    \parbox{0.9\textwidth}{\centering
+      «Основи навчання з підкріпленням. Керування»}
+  \end{center}
+  \vfill
+  \begin{flushright}\begin{minipage}{0.48\textwidth}
+    Виконав: студент групи ІО-41\\
+    \textit{Давидчук Артем}\\[1em]
+    Перевірив: \textit{Тюляков Дмитро Ігорович}
+  \end{minipage}\end{flushright}
+  \vfill
+  \begin{center}Київ --- 2026\end{center}
+\end{titlepage}
+\pagenumbering{arabic}
+\fi
+
+\section{Мета роботи}
+Опанувати методи оцінювання та покращення політик у дискретних марковських
+процесах. Знайти оптимальні політики за відомою моделлю середовища
+методами Policy Iteration і Value Iteration та наближено оптимальну
+політику без моделі переходів методом First-Visit Monte-Carlo.
+
+\section{Параметри експерименту}
+Використано карту FrozenLake $6\times6$ із лабораторної роботи №7,
+параметр \texttt{is\_slippery=True} та ліміт $H=100$. Для динамічного
+програмування вибрано $\gamma_1=0.80$ і $\gamma_2=0.99$, поріг збіжності
+$\theta=10^{-11}$. Для Monte-Carlo використано $\gamma=0.99$,
+$\varepsilon=0.20$, 30,000 епізодів Prediction і 60,000 епізодів
+Control. Перевірку політик проведено на окремих 10,000 епізодах.
+
+\section{Динамічне програмування}
+Policy Iteration чергує оцінювання поточної політики
+\[
+  v_\pi(s)=\sum_a\pi(a\mid s)\sum_{s'}P(s'\mid s,a)
+  \left[r+\gamma v_\pi(s')\right]
+\]
+з її жадним покращенням. Value Iteration безпосередньо застосовує
+оптимальне рівняння Беллмана
+\[
+  V_{k+1}(s)=\max_a\sum_{s'}P(s'\mid s,a)
+  \left[r+\gamma V_k(s')\right].
+\]
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}p{0.10\textwidth}p{0.18\textwidth}p{0.18\textwidth}p{0.17\textwidth}p{0.17\textwidth}Y@{}}
+\toprule
+$\gamma$ & \textbf{Цикли PI} & \textbf{Ітерації VI} & $\max|V_{PI}-V_{VI}|$ & $V^*(s_0)$ & \textbf{Успіх, теор.} \\
+\midrule
+0.80 & 2 & 90 & $5.55\cdot10^{-17}$ & 0.002928 & 0.906056 \\
+0.99 & 3 & 539 & $3.46\cdot10^{-12}$ & 0.608556 & 0.908943 \\
+\bottomrule
+\end{tabularx}
+\caption{Результати динамічного програмування}
+\label{tab:dp}
+\end{table}
+
+Для обох значень $\gamma$ методи PI та VI дали однакові жадні політики,
+а різниця функцій цінності не перевищила чисельної похибки. За більшого
+$\gamma$ майбутня винагорода дисконтується слабше, тому $V^*(s_0)$
+зросла від $0.002928$ до $0.608556$. Політика майже не змінилася, оскільки
+безпечні дії залишилися найкращими для обох коефіцієнтів.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.68\textwidth]{\labroot/results/lab8/dp_policy_gamma_099.png}
+  \caption{Оптимальна політика та $V^*$ для $\gamma=0.99$}
+  \label{fig:dp-policy}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.78\textwidth]{\labroot/results/lab8/dp_convergence.png}
+  \caption{Кількість циклів Policy Iteration та ітерацій Value Iteration}
+  \label{fig:dp-convergence}
+\end{figure}
+
+За оптимальною політикою після 100 кроків імовірність цілі становить
+$0.9061$--$0.9089$, а ймовірність ополонки дорівнює нулю. Решта
+ймовірнісної маси відповідає епізодам, які через ковзання не встигли
+досягнути цілі за 100 кроків.
+
+\section{First-Visit MC Prediction}
+Оцінювання виконано для фіксованої рівноймовірної політики без звернення
+до моделі $P$. Для кожного першого відвідування пари $(s,a)$ обчислено
+\[
+  G_t=\sum_{k=0}^{T-t-1}\gamma^kR_{t+k+1},
+\]
+а оцінку оновлено як накопичувальне середнє
+\[
+  Q(s,a)\leftarrow Q(s,a)+\frac{G_t-Q(s,a)}{N(s,a)}.
+\]
+За 30,000 епізодів відвідано всі 124 нетермінальні пари «стан--дія».
+RMSE оцінок $Q$ на відвіданих парах зменшилася з $0.2189$ після 100
+епізодів до $0.01336$ після 30,000. RMSE функції $V$ для всіх станів
+становила $0.00772$.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.78\textwidth]{\labroot/results/lab8/mc_prediction_error.png}
+  \caption{Збіжність First-Visit MC Prediction до модельної оцінки}
+  \label{fig:prediction}
+\end{figure}
+
+\section{First-Visit MC Control}
+Під час навчання застосовано $\varepsilon$-жадний вибір: із ймовірністю
+$0.20$ виконується випадкова дія, в іншому разі --- одна з дій із
+найбільшим поточним $Q(s,a)$. Після кожного епізоду оновлювалися лише
+перші відвідування пар. Успішність навчальної $\varepsilon$-жадної
+поведінки зросла приблизно від $1.5\%$ до $34\%$ за блок із 1000
+епізодів.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{\labroot/results/lab8/mc_training.png}
+  \caption{Успішність і середній дохід під час MC Control}
+  \label{fig:mc-training}
+\end{figure}
+
+Після навчання дослідження й оновлення оцінок вимкнено. Отримана жадна
+політика збіглася з DP-політикою у $83.87\%$ нетермінальних станів.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.66\textwidth]{\labroot/results/lab8/mc_greedy_policy.png}
+  \caption{Жадна політика після 60,000 епізодів MC Control}
+  \label{fig:mc-policy}
+\end{figure}
+
+\section{Аналіз успішної траєкторії}
+Знайдено успішний епізод довжиною 34 кроки. Через ковзання фактичне
+переміщення іноді відрізнялося від обраної дії, тому траєкторія містить
+повторні стани. Для першого переходу $G_0=0.71773$, а ближче до цілі
+дохід збільшується, оскільки винагорода дисконтується менше. Під час
+оновлення $Q$ повторні відвідування тієї самої пари у цьому епізоді не
+враховувалися.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.66\textwidth]{\labroot/results/lab8/successful_trajectory.png}
+  \caption{Приклад успішної траєкторії жадної MC-політики}
+  \label{fig:trajectory}
+\end{figure}
+
+\section{Порівняння MC Control і DP}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}p{0.25\textwidth}p{0.20\textwidth}p{0.20\textwidth}Y@{}}
+\toprule
+\textbf{Метод} & \textbf{Успіх} & \textbf{Ліміт кроків} & \textbf{Середній $G_0$} \\
+\midrule
+Value Iteration & 0.9117 & 0.0883 & 0.5859 \\
+MC Control & 0.8347 & 0.1653 & 0.5042 \\
+\bottomrule
+\end{tabularx}
+\caption{Перевірка політик на 10,000 незалежних епізодах}
+\label{tab:comparison}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.86\textwidth]{\labroot/results/lab8/dp_mc_comparison.png}
+  \caption{Порівняння якості політик DP та Monte-Carlo}
+  \label{fig:comparison}
+\end{figure}
+
+DP має точну модель переходів і тому досяг кращого результату. MC Control
+навчається лише на вибірковому досвіді; додаткові епізоди або поступове
+зменшення $\varepsilon$ можуть наблизити його до оптимальної політики.
+
+\section{Фрагменти програми}
+\lstinputlisting[firstline=62,lastline=95,caption={Policy Iteration та Value Iteration}]{\labroot/src/lab8.py}
+\lstinputlisting[firstline=164,lastline=201,caption={First-Visit MC Control з $\varepsilon$-жадною поведінкою}]{\labroot/src/lab8.py}
+
+\section{Висновки}
+Методи Policy Iteration і Value Iteration збіглися за політиками та
+цінностями в межах чисельної похибки. Збільшення $\gamma$ суттєво
+збільшило цінності, але не змінило основну стратегію. First-Visit MC
+Prediction наблизив оцінки рівноймовірної політики до точних значень, а
+MC Control без використання моделі $P$ навчив політику з успішністю
+$83.47\%$. Вона поступилася модельно-оптимальним $91.17\%$, що демонструє
+вплив скінченного досвіду й дослідження середовища.
+
+\end{document}

@@ -1,0 +1,25 @@
+LAB 8 RESULTS
+map=6x6, H=100, gammas=(0.8, 0.99), theta=1e-11
+
+gamma=0.8
+  PI cycles=2
+  VI iterations=90
+  policies_equal=True
+  max |V_PI-V_VI|=5.551e-17
+  V*(s0)=0.002928
+  success(theory)=0.906056
+
+gamma=0.99
+  PI cycles=3
+  VI iterations=539
+  policies_equal=True
+  max |V_PI-V_VI|=3.462e-12
+  V*(s0)=0.608556
+  success(theory)=0.908943
+
+Monte-Carlo
+  prediction episodes=30000, V RMSE=0.007724
+  control episodes=60000, epsilon=0.2
+  MC success=0.834700, DP success=0.911700
+  policy agreement=0.838710
+  successful trajectory length=34

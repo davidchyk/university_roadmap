@@ -1,0 +1,95 @@
+% Compile with LuaLaTeX
+\documentclass[12pt,a4paper]{article}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{ukrainian}
+\setmainfont{NewComputerModern10}
+\setsansfont{Noto Sans}
+\setmonofont{Noto Sans Mono}[Scale=0.78]
+\usepackage{amsmath,amssymb,booktabs,caption,float,geometry,graphicx,microtype,titlesec,xcolor,array,tabularx,listings,needspace,docmute}
+\usepackage[
+  unicode,
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=blue,
+  pdftitle={ІО-41, Давидчук Артем, Інформаційне забезпечення промислових роботів, Лабораторні роботи №7–8},
+  pdfauthor={Давидчук Артем},
+  pdfsubject={Основи навчання з підкріпленням: середовище та керування}
+]{hyperref}
+
+\geometry{left=2cm,right=2cm,top=2cm,bottom=2cm}
+\setlength{\parindent}{1.25cm}
+\linespread{1.06}
+\titleformat{\section}{\normalfont\fontsize{14}{16}\selectfont\bfseries}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.1em}{0.5em}
+\captionsetup{font=small,labelfont=bf,labelsep=endash}
+\renewcommand{\arraystretch}{1.17}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\lstset{basicstyle=\ttfamily\scriptsize,breaklines=true,frame=single,
+  backgroundcolor=\color{gray!6},numbers=left,numberstyle=\tiny,
+  xleftmargin=1.2em,framexleftmargin=1em,language=Python,
+  showstringspaces=false,columns=fullflexible}
+
+\def\combinedreport{true}
+\def\labroot{..}
+
+\newcommand{\startlab}[2]{%
+  \clearpage
+  \setcounter{section}{0}%
+  \setcounter{figure}{0}%
+  \setcounter{table}{0}%
+  \setcounter{lstlisting}{0}%
+  \renewcommand{\thesection}{#1.\arabic{section}}%
+  \renewcommand{\theHsection}{#1.\arabic{section}}%
+  \renewcommand{\thefigure}{#1.\arabic{figure}}%
+  \renewcommand{\theHfigure}{#1.\arabic{figure}}%
+  \renewcommand{\thetable}{#1.\arabic{table}}%
+  \renewcommand{\theHtable}{#1.\arabic{table}}%
+  \renewcommand{\thelstlisting}{#1.\arabic{lstlisting}}%
+  \renewcommand{\theHlstlisting}{#1.\arabic{lstlisting}}%
+  \begin{center}
+    {\Large\bfseries Комп'ютерний практикум №#1}\par
+    \vspace{0.35em}
+    {\large «#2»}
+  \end{center}
+  \vspace{0.7em}
+}
+
+\begin{document}
+\pagenumbering{gobble}
+\begin{titlepage}
+  \begin{center}
+    \includegraphics[width=0.7\textwidth]{../../../../../templates/letterhead.png}
+  \end{center}
+  \begin{center}\large
+    Національний технічний університет України\\
+    «Київський політехнічний інститут імені Ігоря Сікорського»\\[1em]
+    Факультет інформатики та обчислювальної техніки\\
+    Кафедра обчислювальної техніки
+  \end{center}
+  \vfill
+  \begin{center}
+    \textbf{\LARGE Інформаційне забезпечення\\промислових роботів}\\[2em]
+    \textbf{\Large Комп'ютерні практикуми №7--8}\\[0.7em]
+    \parbox{0.9\textwidth}{\centering
+      «Основи навчання з підкріпленням:\\
+      середовище та керування»}
+  \end{center}
+  \vfill
+  \begin{flushright}\begin{minipage}{0.48\textwidth}
+    Виконав: студент групи ІО-41\\
+    \textit{Давидчук Артем}\\[1em]
+    Перевірив: \textit{Тюляков Дмитро Ігорович}
+  \end{minipage}\end{flushright}
+  \vfill
+  \begin{center}Київ --- 2026\end{center}
+\end{titlepage}
+
+\pagenumbering{arabic}
+\startlab{7}{Основи навчання з підкріпленням. Середовище}
+\input{lab7/main.tex}
+
+\startlab{8}{Основи навчання з підкріпленням. Керування}
+\input{lab8/main.tex}
+
+\end{document}

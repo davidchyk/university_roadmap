@@ -1,0 +1,12 @@
+Date: 2026-12-06
+CPU: AMD Ryzen 7 7730U, 8 cores / 16 threads
+Linux 7.3.6-arch1-2
+Open MPI 5.0.11
+GCC 16.2.1 20260810
+C flags: -O3 -std=c17 -Wall -Wextra -Wpedantic
+btop 1.4.8; screenshot capture: niri screenshot-window
+CPU allocation: Linux CPU IDs 2*(MPI_local_rank % cores)
+Measurements: 8 MPI processes, cores in {1,4,8}; 5 repeats per N/core configuration
+Timing: from START dispatch to final scalar computation at T2; before output
+Monitoring: N=1800; 12/22/30 iterations on 1/4/8 cores respectively; separate from benchmark
+No new packages installed.

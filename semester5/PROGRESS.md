@@ -7,11 +7,11 @@
 ### Labs/Pr
 
 1. parallel and distributed computing:
-    - Lab 1.2          [completed, ndef]
+    - Lab 1.2          [completed, -]
     - Lab 2.1 (13 Oct) [completed, ndef]
-    - Lab 3.1/4.1 ()   [completed, ndef]
-    - Lab 4.1/4.2 ()   [completed, ndef]
-    - Lab 5 ()         []
+    - Lab 3.1/4.1 ()   [completed, -]
+    - Lab 4.1/4.2 ()   [completed, -]
+    - Lab 5 ()         [completed, ndef]
 
 2. computer vision:
     - Lab 1 (25 Sep) [completed, -]

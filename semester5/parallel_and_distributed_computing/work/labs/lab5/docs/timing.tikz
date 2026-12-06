@@ -1,0 +1,10 @@
+\begin{tikzpicture}[font=\small,>=Latex,
+task/.style={draw,trapezium,trapezium left angle=75,trapezium right angle=105,minimum width=3cm,minimum height=2.3cm,fill=gray!8},
+op/.style={draw,fill=white,minimum width=1.5cm,minimum height=.45cm,font=\scriptsize}]
+\node[task] at (0,0) {}; \node at (-.6,.8) {$T_i$};
+\node[task] at (10,0) {}; \node at (10.6,.8) {$T_2$};
+\node[op] (a) at (1,.35) {Send 10}; \node[op] (b) at (9,.35) {Recv 10};
+\node[op] (c) at (1,-.5) {Recv 11}; \node[op] (d) at (9,-.5) {Send 11};
+\draw[->] (a)--node[above]{READY: 0 елементів}(b);
+\draw[->] (d)--node[below]{START: 0 елементів}(c);
+\end{tikzpicture}

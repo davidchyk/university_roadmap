@@ -1,0 +1,12 @@
+\begin{tikzpicture}[node distance=1cm,
+vertex/.style={draw,ellipse,minimum width=1.5cm,minimum height=.85cm,align=center,font=\small},
+io/.style={draw,cylinder,shape border rotate=90,aspect=.3,minimum width=1.3cm,minimum height=.9cm,align=center,font=\scriptsize}]
+\node[vertex,fill=gray!15] (t2) at (0,0) {$T_2$\\ЛП$_2$};
+\foreach \i/\x/\y in {1/-4.5/1.8,3/-4.5/0,4/-4.5/-1.8,5/0/2.2,6/4.5/1.8,7/4.5/0,8/4.5/-1.8}{
+\node[vertex] (t\i) at (\x,\y) {$T_\i$\\ЛП$_\i$};
+\draw (t2)--(t\i);
+}
+\node[io] (p1) at (-7,1.8) {ПВВ$_1$\\$C$};\draw (p1)--(t1);
+\node[io] (p3) at (-7,0) {ПВВ$_3$\\$D,MZ,MR$};\draw (p3)--(t3);
+\node[io] (p2) at (0,-1.8) {ПВВ$_2$\\$MX,a$};\draw (p2)--(t2);
+\end{tikzpicture}

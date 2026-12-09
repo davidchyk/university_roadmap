@@ -8,10 +8,10 @@
 
 1. parallel and distributed computing:
     - Lab 1.2          [completed, -]
-    - Lab 2.1 (13 Oct) [completed, ndef]
+    - Lab 2.1 (13 Oct) [completed, -]
     - Lab 3.1/4.1 ()   [completed, -]
     - Lab 4.1/4.2 ()   [completed, -]
-    - Lab 5 ()         [completed, ndef]
+    - Lab 5 ()         [completed, -]
 
 2. computer vision:
     - Lab 1 (25 Sep) [completed, -]
